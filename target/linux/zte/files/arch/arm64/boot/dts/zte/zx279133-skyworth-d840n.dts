@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/*
+ * Device Tree for Skyworth SK-D840N (China Mobile GPON/XG-PON ONU, vid=5/TDY0A)
+ *  - SoC:      ZTE ZXIC ZX279133 (non-secure boot, dual Cortex-A53 @ 1000 MHz)
+ *  - Memory:   512 MiB DDR3 @ 0x80000000 (Ramnster RS35128Q-18E)
+ *  - Flash:    256 MiB SPI-NAND on &spifc @ 50 MHz (UNIM UM19A1HISW, ID b0:24).
+ *              Stock partition declaration order (mtd1..mtd8) and read-only
+ *              factory/backup partitions are preserved in-place:
+ *                u-boot 2M @0, parameter tags 4M @0x4800000,
+ *                kernel1 (physical OEM kernel0, BootImageNum=0 active zxboot
+ *                0x99999999 pure-FIT slot) 32M @0x200000,
+ *                middleware 4M @0x5400000, usercfg 8M @0x4c00000,
+ *                stock_kernel1 (OEM kernel1 fallback slot, read-only) 32M @0x2200000,
+ *                others 6M @0x4200000, wlan 4M @0x5800000,
+ *                ubi 164M @0x5c00000 (merged phoneapp0/1 + osgi0/1 + plugin_data + awifi).
+ *  - Ethernet: 1x 2.5GbE (Realtek RTL8221B C45 @ MDIO1 PHY 5 -> NPPT/uni-SerDes)
+ *              3x 1GbE   (Internal GE PHY 0xb..0xd @ MDIO0 -> SMAC1..3)
+ *  - Optical:  UX3361 (MCU mode, GN28L95 compatible) BOSA on &pon_i2c (gpio0.7/8);
+ *              PON txp=gpio2.2, opsd=gpio2.1; calibration in read-only wlan/usercfg.
+ *  - USB:      Dual xHCI (&usb2 @ 0x15008000 and &usb3 @ 0x15010000)
+ */
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+#include "zx279133-xgpon-onu.dtsi"
+
+/ {
+	model = "Skyworth SK-D840N";
+	compatible = "skyworth,sk-d840n", "zte,zx279133";
+
+	aliases {
+		led-boot = &led_power;
+		led-failsafe = &led_power;
+		led-running = &led_power;
+		led-upgrade = &led_power;
+	};
+
+	reserved-memory {
+		secmon_reserved: buffer@9ff70000 {
+			reg = <0x0 0x9ff70000 0x0 0x00090000>;
+			no-map;
+		};
+	};
+
+	/* Stock restore key is gpio0.0 under "zxic,gpio-keys"; use standard
+	 * gpio-keys so procd's /etc/rc.button/reset handles it. */
+	keys {
+		compatible = "gpio-keys";
+
+		button-reset {
+			label = "reset";
+			gpios = <&gpio0 0 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+			debounce-interval = <60>;
+		};
+	};
+
+	/* Panel LEDs from stock soc:leds_5 (vid=5/TDY0A).
+	 * LAN1 is driven by RTL8221B PHY LED0 (&mdio1 led@0 below), not a
+	 * gpio-leds child; gpio4.2 drives nothing. */
+	leds {
+		compatible = "gpio-leds";
+
+		led_power: led-power {
+			function = LED_FUNCTION_POWER;
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio0 10 GPIO_ACTIVE_LOW>;
+			default-state = "on";
+		};
+
+		/* PON / LOS / INTERNET ("net") are auto-discovered by userspace
+		 * zte-pond via OF_FULLNAME=/.../led-{pon,los,net} and :{pon,los,net}
+		 * suffixes (yielding automatically if overridden in LuCI/UCI). */
+		led-pon {
+			function = "pon";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio3 15 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-los {
+			function = "los";
+			color = <LED_COLOR_ID_RED>;
+			gpios = <&gpio0 9 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-net {
+			function = "net";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio1 8 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		/* Front-panel LAN2..4 lamps are auto-discovered by board-agnostic
+		 * /etc/board.d/01_leds via the :lan2..:lan4 classdev suffixes. */
+		led-lan2 {
+			function = "lan2";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 3 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan3 {
+			function = "lan3";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 4 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan4 {
+			function = "lan4";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 5 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		/* Bind both xHCI root ports directly in DT via usb2_port1/usb3_port1
+		 * so usbport works without board-name hardcoding in 01_leds. */
+		led-usb1 {
+			function = LED_FUNCTION_USB;
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio1 5 GPIO_ACTIVE_LOW>;
+			linux,default-trigger = "usbport";
+			trigger-sources = <&usb2_port1>, <&usb3_port1>;
+			default-state = "off";
+		};
+
+		led-phone1 {
+			function = "phone";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio2 3 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+	};
+};
+
+/* Both xHCI blocks are populated on this board (USB2 @ 0x15008000 and
+ * USB3 @ 0x15010000). The template already enables usb3 by default; enable
+ * usb2 here so both side-by-side USB ports probe. */
+&usb2 {
+	status = "okay";
+};
+
+/* Measured pad drive-strength register on SK-D840N (vid=5/TDY0A) U-Boot:
+ * md.l 0x10e20058 1 -> 0x228628a2. */
+&pinctrl {
+	zte,pad-cfg = <0x58 0x228628a2>;
+};
+
+/* Drop p0-9 from pwm_pins: gpio0.10 maps to p0-9 via gpio-ranges and drives
+ * this board's PWR LED (p0-8/gpio0.9 LOS LED is already dropped by the ONU
+ * template, leaving p0-13 for CPU PWM). */
+&pwm_pins {
+	pins = "p0-13";
+};
+
+/* Realtek RTL8221B C45 PHY at MDIO1 PHY5 (stock mdio_8226_id=1, phy_id=5).
+ * No PHY reset GPIO is described: zxboot releases the PHY before handoff.
+ * LAN1's physical LED is RTL8221B LED0; /etc/board.d/01_leds discovers
+ * :lan1 automatically after phy_attach and configures hardware offload. */
+&mdio1 {
+	status = "okay";
+
+	rtl8221b: ethernet-phy@5 {
+		compatible = "ethernet-phy-ieee802.3-c45";
+		reg = <0x5>;
+
+		leds {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_GREEN>;
+				function = "lan1";
+			};
+		};
+	};
+};
+
+&nppt {
+	label = "lan1";
+	phy-handle = <&rtl8221b>;
+};
+
+&direct_ge_ports {
+	port@1 {
+		label = "lan2";
+	};
+
+	port@2 {
+		label = "lan3";
+	};
+
+	port@3 {
+		label = "lan4";
+	};
+};
+
+&pon_port {
+	txp-gpios = <&gpio2 2 GPIO_ACTIVE_LOW>;
+	opsd-gpios = <&gpio2 1 GPIO_ACTIVE_HIGH>;
+};
+
+&spifc {
+	spi-max-frequency = <50000000>;
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		partitions-only;
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <1>;
+		spi-rx-bus-width = <1>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			/*
+			 * Keep the stock SK-D840N MTD declaration order for mtd1..mtd8
+			 * so factory partitions retain their original numbering/meaning:
+			 *   stock mtd1 boot           -> mtd1 "u-boot"         (read-only)
+			 *   stock mtd2 parameter tags -> mtd2 "parameter tags" (read-only)
+			 *   stock mtd3 kernel0        -> mtd3 "kernel1"        (active zxboot slot)
+			 *   stock mtd4 middleware     -> mtd4 "middleware"     (read-only)
+			 *   stock mtd5 usercfg        -> mtd5 "usercfg"        (read-only)
+			 *   stock mtd6 kernel1        -> mtd6 "stock_kernel1"  (OEM fallback, read-only)
+			 *   stock mtd7 others         -> mtd7 "others"         (read-only)
+			 *   stock mtd8 wlan           -> mtd8 "wlan"           (read-only, BOSA calib)
+			 *   stock mtd9..14            -> mtd9 "ubi"            (164 MiB dynamic UBI)
+			 *
+			 * Physical OEM kernel0 @ 0x00200000 (BootImageNum=0) is labeled
+			 * "kernel1" so ZWRT's unified zte_zxboot_ubi_do_upgrade flashes
+			 * the 0x99999999 pure-FIT kernel directly into the active slot
+			 * while keeping OEM kernel1 @ 0x02200000 read-only as fallback.
+			 */
+
+			/* stock mtd1: boot @0x00000000, 2 MiB (read-only) */
+			partition@0 {
+				label = "u-boot";
+				reg = <0x00000000 0x00200000>;
+				read-only;
+			};
+
+			/* stock mtd2: parameter tags @0x04800000, 4 MiB (read-only) */
+			partition@4800000 {
+				label = "parameter tags";
+				reg = <0x04800000 0x00400000>;
+				read-only;
+			};
+
+			/* stock mtd3: kernel0 @0x00200000, 32 MiB (active zxboot 0x99999999 FIT slot) */
+			partition@200000 {
+				label = "kernel1";
+				reg = <0x00200000 0x02000000>;
+			};
+
+			/* stock mtd4: middleware @0x05400000, 4 MiB (read-only) */
+			partition@5400000 {
+				label = "middleware";
+				reg = <0x05400000 0x00400000>;
+				read-only;
+			};
+
+			/* stock mtd5: usercfg @0x04c00000, 8 MiB (read-only) */
+			partition@4c00000 {
+				label = "usercfg";
+				reg = <0x04c00000 0x00800000>;
+				read-only;
+			};
+
+			/* stock mtd6: kernel1 @0x02200000, 32 MiB (OEM fallback, read-only) */
+			partition@2200000 {
+				label = "stock_kernel1";
+				reg = <0x02200000 0x02000000>;
+				read-only;
+			};
+
+			/* stock mtd7: others @0x04200000, 6 MiB (read-only) */
+			partition@4200000 {
+				label = "others";
+				reg = <0x04200000 0x00600000>;
+				read-only;
+			};
+
+			/* stock mtd8: wlan @0x05800000, 4 MiB (read-only, UX3361 calibration) */
+			partition@5800000 {
+				label = "wlan";
+				reg = <0x05800000 0x00400000>;
+				read-only;
+			};
+
+			/* stock mtd9..14: phoneapp0(2M)+phoneapp1(2M)+osgi0(30M)+
+			 * osgi1(30M)+plugin_data(96M)+awifi(4M) = 164 MiB dynamic UBI. */
+			partition@5c00000 {
+				compatible = "linux,ubi";
+				label = "ubi";
+				reg = <0x05c00000 0x0a400000>;
+			};
+		};
+	};
+};
