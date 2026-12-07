@@ -78,7 +78,7 @@
 			color = <LED_COLOR_ID_GREEN>;
 			gpios = <&gpio2 5 GPIO_ACTIVE_LOW>;
 			linux,default-trigger = "usbport";
-			trigger-sources = <&usb3_port1>;
+			trigger-sources = <&usb2_port1>;
 			default-state = "off";
 		};
 
@@ -88,7 +88,7 @@
 			color = <LED_COLOR_ID_GREEN>;
 			gpios = <&gpio0 6 GPIO_ACTIVE_LOW>;
 			linux,default-trigger = "usbport";
-			trigger-sources = <&usb2_port1>;
+			trigger-sources = <&usb3_port1>;
 			default-state = "off";
 		};
 	};
