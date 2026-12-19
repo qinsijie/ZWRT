@@ -82,9 +82,11 @@ jobs:
           CONFIG_TARGET_zte_zx279133=y
           CONFIG_TARGET_zte_zx279133_DEVICE_zte_f7005mv3=y
           CONFIG_TARGET_ROOTFS_INITRAMFS=y
+          CONFIG_VERSIONOPT=y
+          CONFIG_VERSION_NUMBER="25.12.1"
           EOF
           make defconfig
-          grep -E '^CONFIG_TARGET_(zte|ROOTFS_INITRAMFS)' .config
+          grep -E '^CONFIG_(TARGET_(zte|ROOTFS_INITRAMFS)|VERSION)' .config
 
       - name: Download source tarballs
         run: |
