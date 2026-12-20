@@ -87,14 +87,14 @@ jobs:
           CONFIG_PACKAGE_luci-app-prism=y
           CONFIG_PACKAGE_luci-i18n-prism-zh-cn=y
           CONFIG_PACKAGE_librt=y
-          CONFIG_PACKAGE_libatomic1=y
+          CONFIG_PACKAGE_libatomic=y
           CONFIG_PACKAGE_kmod-nft-socket=y
           CONFIG_PACKAGE_kmod-nft-tproxy=y
           CONFIG_PACKAGE_kmod-inet-diag=y
           CONFIG_PACKAGE_kmod-netlink-diag=y
           EOF
           make defconfig
-          grep -E '^CONFIG_(TARGET_(zte|ROOTFS_INITRAMFS)|VERSION|PACKAGE_(luci-app-prism|librt|libatomic1|kmod-nft-socket|kmod-nft-tproxy|kmod-inet-diag|kmod-netlink-diag))' .config
+          grep -E '^CONFIG_(TARGET_(zte|ROOTFS_INITRAMFS)|VERSION|PACKAGE_(luci-app-prism|librt|libatomic|kmod-nft-socket|kmod-nft-tproxy|kmod-inet-diag|kmod-netlink-diag))' .config
 
       - name: Download source tarballs
         run: |
