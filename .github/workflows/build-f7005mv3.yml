@@ -72,6 +72,10 @@ jobs:
 
       - name: Update and install feeds
         run: |
+          cat >> feeds.conf.default <<'EOF'
+          src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main
+          src-git passwall_luci https://github.com/Openwrt-Passwall/openwrt-passwall.git;main
+          EOF
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -86,15 +90,37 @@ jobs:
           CONFIG_VERSION_NUMBER="25.12.1"
           CONFIG_PACKAGE_luci-app-prism=y
           CONFIG_PACKAGE_luci-i18n-prism-zh-cn=y
+          CONFIG_PACKAGE_luci-app-passwall=y
+          CONFIG_PACKAGE_luci-i18n-passwall-zh-cn=y
+          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SingBox=y
+          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=y
+          CONFIG_PACKAGE_sing-box=y
+          CONFIG_PACKAGE_xray-core=y
+          CONFIG_PACKAGE_v2ray-geoip=y
+          CONFIG_PACKAGE_v2ray-geosite=y
+          CONFIG_PACKAGE_luci-app-zerotier=y
+          CONFIG_PACKAGE_luci-i18n-zerotier-zh-cn=y
+          CONFIG_PACKAGE_zerotier=y
+          CONFIG_PACKAGE_luci-app-ddns-go=y
+          CONFIG_PACKAGE_luci-i18n-ddns-go-zh-cn=y
+          CONFIG_PACKAGE_ddns-go=y
+          CONFIG_PACKAGE_luci-app-ttyd=y
+          CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
+          CONFIG_PACKAGE_ttyd=y
+          CONFIG_PACKAGE_luci-app-vlmcsd=y
+          CONFIG_PACKAGE_luci-i18n-vlmcsd-zh-cn=y
+          CONFIG_PACKAGE_vlmcsd=y
+          CONFIG_PACKAGE_nano=y
           CONFIG_PACKAGE_librt=y
           CONFIG_PACKAGE_libatomic=y
+          CONFIG_PACKAGE_libstdcpp=y
           CONFIG_PACKAGE_kmod-nft-socket=y
           CONFIG_PACKAGE_kmod-nft-tproxy=y
           CONFIG_PACKAGE_kmod-inet-diag=y
           CONFIG_PACKAGE_kmod-netlink-diag=y
           EOF
           make defconfig
-          grep -E '^CONFIG_(TARGET_(zte|ROOTFS_INITRAMFS)|VERSION|PACKAGE_(luci-app-prism|librt|libatomic|kmod-nft-socket|kmod-nft-tproxy|kmod-inet-diag|kmod-netlink-diag))' .config
+          grep -E '^CONFIG_(TARGET_(zte|ROOTFS_INITRAMFS)|VERSION|PACKAGE_(luci-app-(prism|passwall|zerotier|ddns-go|ttyd|vlmcsd)|sing-box|xray-core|v2ray-geo|nano|librt|libatomic|libstdcpp|kmod-nft-socket|kmod-nft-tproxy|kmod-inet-diag|kmod-netlink-diag))' .config
 
       - name: Download source tarballs
         run: |
